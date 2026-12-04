@@ -57,16 +57,59 @@
   var el, icEl, bEl, sEl, hideT, endT, lastAt = 0;
 
   /* เสียง — เล่นพร้อมป้ายอัตโนมัติในหน้าแอดมิน; หน้าอื่นเล่นเมื่อสั่ง exToast(..., {sound:true}) */
-  /* ✓ สำเร็จ = ok.mp3 · ✕ ผิดพลาด / ! เตือน / i ทั่วไป = alert.mp3 */
-  /* ระบบเสียงแบบกันพลาด:
-     1) Web Audio (ถอดรหัสไฟล์ไว้ในหน่วยความจำ เล่นทันที ซ้อนกันได้ ไม่หน่วง) เป็นตัวหลัก
-     2) ตัวสำรอง <audio> ที่ปลดล็อกไว้ล่วงหน้า — ใช้เมื่อ Web Audio ใช้ไม่ได้
+  /* ✓ สำเร็จ = 'ok.mp3' · ✕ ผิดพลาด / ! เตือน / i ทั่วไป = 'alert.mp3'
+     (ชื่อ 'ok.mp3' / 'alert.mp3' ยังใช้เป็นชื่อเรียกเสียงเหมือนเดิม แต่ไม่ต้องมีไฟล์จริงแล้ว — เสียงสร้างจากโค้ดทั้งหมด)
+
+     เสียงสังเคราะห์ด้วยคลื่นไซน์ + ซองเสียง (เริ่มไล่ขึ้นเป็นเส้นตรง แล้วจางลงแบบเอ็กซ์โปเนนเชียล)
+     ค่าทั้งหมดวัดจากไฟล์ mp3 เดิมโดยตรง:
+       ok    = 2 โน้ต E5 (659.25Hz) แล้ว G5 (783.99Hz) ห่างกัน 0.13 วิ  "แปะๆ"
+       alert = 1 โน้ต A3 (220Hz) เริ่มทันที  "ตึ้บ"
+       f=ความถี่ t=เวลาเริ่ม(วิ) att=เวลาไล่ขึ้น(วิ) a=ความดังสูงสุด k=อัตราจางลง(ต่อวินาที)
+
+     ระบบเสียงแบบกันพลาด:
+     1) Web Audio (สร้างบัฟเฟอร์ไว้ในหน่วยความจำ เล่นทันที ซ้อนกันได้ ไม่หน่วง) เป็นตัวหลัก
+     2) ตัวสำรอง <audio> ที่ปลดล็อกไว้ล่วงหน้า (เสียงเดียวกัน แปลงเป็น WAV ในหน่วยความจำ) — ใช้เมื่อ Web Audio ใช้ไม่ได้
      3) ปลดล็อก/ปลุกเสียง "ทุกครั้งที่แตะ" (ไม่ใช่แค่ครั้งแรก) และเมื่อกลับมาที่แท็บ/หน้า
         เพราะมือถือ (โดยเฉพาะ iOS) จะสั่งพักเสียงเองได้ทุกเมื่อ และ touchstart ตอนเลื่อนหน้าไม่นับเป็นการแตะจริง */
   var AUTO_SND = /admin/i.test(location.pathname) || !!window.EX_THEME_ADMIN;
+  var SND_SR = 44100;
+  var SND = {
+    'ok.mp3':    { len:0.60, notes:[ { f:659.25, t:0,    att:0.015, a:0.6121, k:18.506 },
+                                     { f:783.99, t:0.13, att:0.015, a:0.6117, k:16.767 } ] },
+    'alert.mp3': { len:0.40, notes:[ { f:220,    t:0,    att:0,     a:0.8154, k:17.669 } ] }
+  };
   var FILES = ['ok.mp3','alert.mp3'];
-  var AC = window.AudioContext || window.webkitAudioContext, ctx = null, bufs = {}, loading = {}, tags = {}, tagOk = {};
+  var AC = window.AudioContext || window.webkitAudioContext, ctx = null, bufs = {}, pcm = {}, wavs = {}, tags = {}, tagOk = {};
   try { if(navigator.audioSession) navigator.audioSession.type = 'playback'; } catch(e){} /* iOS: ให้ดังแม้เปิดสวิตช์เงียบ */
+
+  /* คำนวณคลื่นเสียง (Float32) ตามสูตรด้านบน — ตัดท้าย 25ms ให้เงียบสนิท ไม่มีเสียงแตก */
+  function synth(f){
+    if(pcm[f]) return pcm[f];
+    var sp = SND[f]; if(!sp) return null;
+    var n = Math.round(sp.len * SND_SR), d = new Float32Array(n), fade = Math.round(0.025 * SND_SR);
+    sp.notes.forEach(function(o){
+      var w = 2 * Math.PI * o.f;
+      for(var i = Math.floor(o.t * SND_SR); i < n; i++){
+        var u = i / SND_SR - o.t; if(u < 0) continue;
+        var e = u < o.att ? u / o.att : Math.exp(-o.k * (u - o.att));
+        d[i] += o.a * e * Math.sin(w * u);
+      }
+    });
+    for(var j = 0; j < fade; j++) d[n - 1 - j] *= j / fade;
+    return (pcm[f] = d);
+  }
+  function wavUrl(f){
+    if(wavs[f]) return wavs[f];
+    var d = synth(f); if(!d) return '';
+    var n = d.length, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    function str(o, s){ for(var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    str(0,'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8,'WAVE'); str(12,'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, SND_SR, true); v.setUint32(28, SND_SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36,'data'); v.setUint32(40, n * 2, true);
+    for(var i = 0; i < n; i++){ var x = Math.max(-1, Math.min(1, d[i])); v.setInt16(44 + i * 2, x < 0 ? x * 32768 : x * 32767, true); }
+    try { return (wavs[f] = URL.createObjectURL(new Blob([b], { type:'audio/wav' }))); } catch(e){ return ''; }
+  }
 
   function getCtx(){
     if(!ctx && AC){
@@ -75,19 +118,20 @@
     return ctx;
   }
   function loadBuf(f){
-    var c = getCtx(); if(!c || bufs[f] || loading[f] || !window.fetch) return;
-    loading[f] = 1;
-    fetch(f).then(function(r){ if(!r.ok) throw new Error('snd'); return r.arrayBuffer(); })
-      .then(function(ab){ return new Promise(function(ok,no){ var p = c.decodeAudioData(ab, ok, no); if(p && p.then) p.then(ok,no); }); })
-      .then(function(b){ bufs[f] = b; })
-      .catch(function(){ loading[f] = 0; });   /* พลาด → ลองโหลดใหม่ในครั้งถัดไป */
+    var c = getCtx(); if(!c || bufs[f]) return;
+    try {
+      var d = synth(f); if(!d) return;
+      var b = c.createBuffer(1, d.length, SND_SR);
+      if(b.copyToChannel) b.copyToChannel(d, 0); else b.getChannelData(0).set(d);
+      bufs[f] = b;
+    } catch(e){}   /* พลาด → ลองสร้างใหม่ในครั้งถัดไป */
   }
   function startBuf(c, b){
     var s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0);
   }
 
   /* ---- ตัวสำรอง <audio> ---- */
-  function getTag(f){ if(!tags[f]){ try { tags[f] = new Audio(f); tags[f].preload = 'auto'; } catch(e){} } return tags[f]; }
+  function getTag(f){ if(!tags[f]){ try { var u = wavUrl(f); if(u){ tags[f] = new Audio(u); tags[f].preload = 'auto'; } } catch(e){} } return tags[f]; }
   function unlockTag(f){
     if(tagOk[f]) return; var a = getTag(f); if(!a || a._u) return;
     try {
@@ -101,7 +145,7 @@
   function playTag(f){
     var a = getTag(f); if(!a) return;
     try {
-      if(a._u || !a.paused){ a = new Audio(f); }   /* กำลังปลดล็อก/เล่นอยู่ → ใช้ตัวใหม่ ไม่ให้ตัดกัน */
+      if(a._u || !a.paused){ a = new Audio(wavUrl(f)); }   /* กำลังปลดล็อก/เล่นอยู่ → ใช้ตัวใหม่ ไม่ให้ตัดกัน */
       else { a.muted = false; try{ a.currentTime = 0; }catch(e){} }
       var p = a.play(); if(p && p.catch) p.catch(function(){});
     } catch(e){}
@@ -120,8 +164,10 @@
 
   /* ---- เล่นเสียง ---- */
   function playSnd(f){
-    var c = getCtx(), b = bufs[f];
-    if(!c || !b){ loadBuf(f); playTag(f); return; }
+    if(!SND[f]) return;
+    var c = getCtx(); if(c && !bufs[f]) loadBuf(f);
+    var b = bufs[f];
+    if(!c || !b){ playTag(f); return; }
     if(c.state === 'running'){ try { startBuf(c, b); return; } catch(e){} playTag(f); return; }
     var done = false;
     var go = function(){
