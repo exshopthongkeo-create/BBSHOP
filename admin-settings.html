@@ -295,18 +295,9 @@ textarea.inp{height:auto;min-height:92px;padding:12px 17px;resize:none;line-heig
           <button class="up" id="logoUp" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 15v3.500A1.500 1.500 0 0 0 5.500 20h13a1.500 1.500 0 0 0 1.500-1.500V15"/></svg>ອັບໂຫຼດໂລໂກ້</button>
           <button class="up rm" id="logoRm" type="button" hidden>ລຶບ</button>
         </div>
-        <p class="hint">ແນະນຳຮູບສີ່ຫຼ່ຽມຈັດຕຸລັດ 256 × 256 px · JPG, PNG, WEBP · ບໍ່ໃສ່ = ໃຊ້ຕົວຫຍໍ້ຊື່ຮ້ານ</p>
+        <p class="hint">JPG, PNG, WEBP · ບໍ່ໃສ່ = ໃຊ້ຕົວຫຍໍ້ຊື່ຮ້ານ</p>
         <input type="file" id="logoFile" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
-        <div class="lsz off" id="lszBox">
-          <div class="lsz-h"><b>ຂະໜາດໂລໂກ້ໃນໜ້າເວັບ</b></div>
-          <div class="lsz-r">
-            <input type="range" class="rng" id="lszRange" min="28" max="50" step="1" value="36" aria-label="ຂະໜາດໂລໂກ້">
-            <span class="lsz-v" id="lszVal">36px</span>
-          </div>
-          <div class="lsz-t">ຕົວຢ່າງແຖບເທິງຂອງເວັບ (ຂະໜາດຈິງ)</div>
-          <div class="pv"><span class="pv-logo" id="pvLogo"></span><span class="pv-name" id="pvName">EXSHOP</span><span class="pv-dots"><i></i><i></i></span></div>
-          <p class="pv-note" id="lszNote">ອັບໂຫຼດໂລໂກ້ກ່ອນ ຈຶ່ງປັບຂະໜາດໄດ້ · ກົດ "ບັນທຶກ" ເພື່ອໃຊ້ຈິງ</p>
-        </div>
+      </div>
       </div>
 
       <div class="fld">
@@ -557,7 +548,7 @@ textarea.inp{height:auto;min-height:92px;padding:12px 17px;resize:none;line-heig
       <div class="pr-list" id="prList"></div>
       <button class="up pr-add" id="prAdd" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 15v3.500A1.500 1.500 0 0 0 5.500 20h13a1.500 1.500 0 0 0 1.500-1.500V15"/></svg>ເພີ່ມຮູບໂປຣໂມຊັນ</button>
       <input type="file" id="prFile" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
-      <p class="hint">ຮູບຈະຖືກແສດງເຕັມຮູບ ບໍ່ຕັດ · ແນະນຳຮູບສີ່ຫຼ່ຽມຈັດຕຸລັດ ເຊັ່ນ 1080 × 1080 px · JPG, PNG, WEBP · ບໍ່ເກີນ 5MB ຕໍ່ຮູບ</p>
+      <p class="hint">ຮູບຈະຖືກແສດງເຕັມຮູບ ບໍ່ຕັດ · JPG, PNG, WEBP</p>
     </div>
   </section>
 </div>
@@ -822,24 +813,9 @@ textarea.inp{height:auto;min-height:92px;padding:12px 17px;resize:none;line-heig
   function paint(){
     paintImg($('logoDrop'), $('logoImg'), $('logoRm'), st.logo);
     paintImg($('bnDrop'), $('bnImg'), $('bnRm'), st.banner);
-    paintLsz();
   }
-  function paintLsz(){
-    var sz = st.logoSz, pv = $('pvLogo'), nm = ($('sn').value || '').trim() || 'EXSHOP';
-    $('lszVal').textContent = sz + 'px';
-    $('lszRange').value = sz;
-    $('lszRange').style.setProperty('--r', (sz - LSZ_MIN) / (LSZ_MAX - LSZ_MIN));
-    pv.style.width = pv.style.height = sz + 'px';
-    pv.textContent = ''; pv.classList.remove('has-img');
-    if(st.logo){ var im = new Image(); im.alt = ''; im.draggable = false; im.src = st.logo; im.onerror = function(){ pv.classList.remove('has-img'); pv.textContent = nm.slice(0, 2); }; pv.classList.add('has-img'); pv.appendChild(im); }
-    else { pv.textContent = nm.slice(0, 2); }
-    $('pvName').textContent = nm;
-    $('lszBox').classList.toggle('off', !st.logo);
-    $('lszNote').style.display = st.logo ? 'none' : '';
-  }
-  function setLsz(n){ st.logoSz = lszClamp(n); paintLsz(); dirty(); }
   function collect(){
-    var o = { logo: st.logo ? st.logo + (st.logoSz !== LSZ_DEF ? '#sz=' + st.logoSz : '') : '', banner: st.banner };
+    var o = { logo: st.logo || '', banner: st.banner };
     Object.keys(TXT).forEach(function(id){ var v = $(id).value; o[TXT[id]] = TXT[id] === 'name' ? v.trim() : (/^stat_/.test(TXT[id]) && String(v).trim() === '' ? null : v); });
     ['mq','an'].forEach(function(k){ if(SPD[k].v !== SPD[k].def) o[TXT[k]] = String(o[TXT[k]]).replace(/\s+$/, '') + '\n#spd=' + SPD[k].v; });
     if(RC.v !== RC.def) o.why2_text = String(o.why2_text).replace(/\s+$/, '') + '\n#rec=' + RC.v;
@@ -901,7 +877,7 @@ textarea.inp{height:auto;min-height:92px;padding:12px 17px;resize:none;line-heig
     if(!fs.length) return;
     if(pm.length + fs.length > PR_MAX) toast('ໃສ່ໄດ້ສູງສຸດ ' + PR_MAX + ' ຮູບ — ຈະເອົາສະເພາະ ' + (PR_MAX - pm.length) + ' ຮູບທຳອິດ');
     for(var n = 0; n < fs.length && pm.length < PR_MAX; n++){
-      var u = await upload(fs[n], $('prAdd'));
+      var u = await upload(fs[n], $('prAdd'), { max:1600 });
       if(u){ pm.push(u); prPaint(); dirty(); }
     }
     prPaint();
@@ -911,8 +887,34 @@ textarea.inp{height:auto;min-height:92px;padding:12px 17px;resize:none;line-heig
     pmSaved = JSON.stringify(pm); prPaint(); dirty();
   }).catch(function(){ prPaint(); });
 
-  async function upload(file, btn){
+  /* ປັບຂະໜາດຮູບອັດຕະໂນມັດກ່ອນອັບໂຫຼດ — ແອດມິນບໍ່ຕ້ອງກຳນົດຂະໜາດເອງ
+     opt.square = ຕັດເປັນຈັດຕຸລັດຈາກກາງຮູບ (ໂລໂກ້) · opt.max = ດ້ານຍາວສຸດ (px) · GIF ບໍ່ແຕະ (ຮັກສາອະນິເມຊັນ) */
+  function fitImage(file, opt){
+    if(file.type === 'image/gif') return Promise.resolve(file);
+    return new Promise(function(res){
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function(){
+        URL.revokeObjectURL(u);
+        var w = im.naturalWidth, h = im.naturalHeight, sx = 0, sy = 0, sw = w, sh = h;
+        if(!w || !h) return res(file);
+        if(opt.square){ var m = Math.min(w, h); sx = (w - m) / 2; sy = (h - m) / 2; sw = sh = m; }
+        var r = Math.min(1, opt.max / Math.max(sw, sh));
+        if(r === 1 && !opt.square && file.size <= 1024*1024) return res(file);
+        var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * r)); c.height = Math.max(1, Math.round(sh * r));
+        c.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        c.toBlob(function(b){
+          if(!b || (b.size >= file.size && r === 1 && !opt.square)) return res(file);
+          res(b);
+        }, 'image/webp', .88);
+      };
+      im.onerror = function(){ URL.revokeObjectURL(u); res(file); };
+      im.src = u;
+    });
+  }
+  async function upload(file, btn, opt){
     if(!EXT[file.type]) return toast('ຮອງຮັບສະເພາະ JPG / PNG / WEBP / GIF');
+    if(file.size > 20*1024*1024) return toast('ໄຟລ໌ໃຫຍ່ເກີນ 20MB');
+    if(file.type !== 'image/gif'){ btn.disabled = true; busy = true; dirty(); var rz = await fitImage(file, opt || { max:1600 }); btn.disabled = false; busy = false; if(rz !== file) file = rz.type === 'image/webp' ? new File([rz], 'x.webp', { type:'image/webp' }) : rz; }
     if(file.size > 5*1024*1024) return toast('ໄຟລ໌ໃຫຍ່ເກີນ 5MB');
     var name = 'site-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,8) + '.' + EXT[file.type];
     btn.disabled = true; busy = true; dirty();
@@ -930,12 +932,10 @@ textarea.inp{height:auto;min-height:92px;padding:12px 17px;resize:none;line-heig
     rmBtn.addEventListener('click', function(){ st[key] = ''; paint(); dirty(); });
     fileIn.addEventListener('change', async function(){
       var f = fileIn.files[0]; fileIn.value = ''; if(!f) return;
-      var u = await upload(f, upBtn); if(u){ st[key] = u; paint(); dirty(); }
+      var u = await upload(f, upBtn, key === 'logo' ? { square:true, max:512 } : { max:1600 }); if(u){ st[key] = u; paint(); dirty(); }
     });
   }
   wire('logo', $('logoUp'), $('logoRm'), $('logoFile'), $('logoDrop'));
-  $('lszRange').addEventListener('input', function(){ setLsz(this.value); });
-  $('sn').addEventListener('input', paintLsz);
   ['mq','an'].forEach(function(k){
     $(k + 'Range').addEventListener('input', function(){ setSpd(k, this.value); });
     var tm; $(k).addEventListener('input', function(){ clearTimeout(tm); tm = setTimeout(function(){ mqBuild(k); }, 250); });
